@@ -1,0 +1,11 @@
+Measure,Value
+Subjects (N),19
+Group mean ACC t,0.74
+SD across subjects,0.90
+Subjects with t > 0,15/19 (79%)
+"Split-half mean, first 9",0.87
+"Split-half mean, last 10",0.62
+"One-sample t(18), mean t vs 0",3.58
+p (two-sided),0.0022
+"One-sample t(18), raw effect size vs 0",2.73
+"p (two-sided), raw effect size",0.014

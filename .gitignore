@@ -1,0 +1,21 @@
+# Virtual environment & Python cache
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Notebooks (kept locally, not pushed)
+*.ipynb
+
+# Dataset & neuroimaging files (download from OpenNeuro ds006243 v1.1.2)
+Dataset/
+*.nii
+*.nii.gz
+
+# Drafts, reference PDFs, and Word documents (submitted separately)
+New folder/
+*.docx
+~$*.docx
+seminar_report_body.md
+seminar_report_full.md
+figures/decision_summary.md
