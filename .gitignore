@@ -15,7 +15,9 @@ Dataset/
 # Drafts, reference PDFs, and Word documents (submitted separately)
 New folder/
 *.docx
+*.pdf
 ~$*.docx
+*.pdf
 seminar_report_body.md
 seminar_report_full.md
 figures/decision_summary.md
