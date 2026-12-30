@@ -19,6 +19,7 @@ AUTO_MASK_FAILED = ("001", "005", "197")
 
 
 def metrics(df):
+    """Collect group ACC metrics (t-stats and raw effect sizes) for one CSV table."""
     r = robustness(df["acc_t"])
     effect = stats.ttest_1samp(df["acc_effect_size"], 0)
     return {
@@ -37,6 +38,7 @@ def metrics(df):
 
 
 def shift_table():
+    """Aggregate group ACC metrics across the 0 s, -3.75 s, and -5 s onset-shift CSVs."""
     rows = []
     for shift, path in SHIFT_FILES.items():
         df = pd.read_csv(path)
@@ -52,6 +54,7 @@ def auto_mask_values(atlas):
     rows = []
     for sub in AUTO_MASK_FAILED:
         img, confounds = load_run_files(sub, "01")
+        # Omit mask_img so Nilearn uses its default automatic EPI mask
         model = FirstLevelModel(
             t_r=T_R,
             hrf_model="glover",
@@ -61,6 +64,7 @@ def auto_mask_values(atlas):
         model.fit(img, events=model_events(sub), confounds=confounds)
         maps = model.compute_contrast(CONTRAST, output_type="all")
 
+        # Count how many of the 758 ACC voxels survived inside the automatic mask
         resampled_atlas = image.resample_to_img(
             atlas.maps,
             maps["stat"],
@@ -84,9 +88,11 @@ def auto_mask_values(atlas):
 
 
 def mask_table(atlas):
+    """Compare group ACC stats under the common MNI mask vs. automatic EPI masks."""
     common = pd.read_csv(OUT_CSV).set_index("subject")
     failed = auto_mask_values(atlas).set_index("subject")
 
+    # Only the three failed subjects changed between masks; substitute their automatic-mask rows
     automatic = common.copy()
     automatic.loc[failed.index, ["acc_t", "acc_effect_size"]] = failed[["acc_t", "acc_effect_size"]]
 

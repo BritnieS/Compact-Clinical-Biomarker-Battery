@@ -19,6 +19,7 @@ def read_timing_txt(path):
         df = pd.DataFrame(pairs, columns=["onset", "duration"]).astype(float)
         return df, "AFNI onset:duration"
 
+    # Fallback for whitespace-separated 3-column FSL timing files
     df = pd.read_csv(path, sep=r"\s+", header=None)
     df = df.iloc[:, :3]
     df.columns = ["onset", "duration", "weight"][: df.shape[1]]
@@ -26,6 +27,7 @@ def read_timing_txt(path):
 
 
 def condition_from_name(path):
+    # Extract the condition label following 'timing-' in the filename
     match = re.search(r"timing-([A-Za-z0-9]+)", path.name)
     if match:
         return match.group(1)
@@ -33,6 +35,7 @@ def condition_from_name(path):
 
 
 def main():
+    # Default to sub-001 unless a subject ID is passed as a CLI argument
     sub = sys.argv[1] if len(sys.argv) > 1 else "001"
     sub_dir = ROOT / f"sub-{sub}"
     if not sub_dir.is_dir():
@@ -45,6 +48,7 @@ def main():
 
     rows = []
 
+    # Parse standard BIDS events.tsv files if any exist
     for path in events_files:
         df = pd.read_csv(path, sep="\t")
         print(f"\n{path.name}")
@@ -57,6 +61,7 @@ def main():
                 "mean_duration_s": grp["duration"].mean(),
             })
 
+    # Parse AFNI/FSL .txt timing files (used by ds006243)
     for path in timing_files:
         df, fmt = read_timing_txt(path)
         print(f"\n{path.name} ({fmt})")

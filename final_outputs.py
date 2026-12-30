@@ -58,6 +58,7 @@ def threshold_cmap(threshold, vmax):
 
 
 def threshold_colorbar(fig, cax, cmap, threshold, vmax, label):
+    """Draw a shared colorbar matching the thresholded colormap."""
     mappable = plt.cm.ScalarMappable(norm=Normalize(-vmax, vmax), cmap=cmap)
     bar = fig.colorbar(mappable, cax=cax)
     bar.set_label(label, color=MUTED, fontsize=11)
@@ -67,6 +68,7 @@ def threshold_colorbar(fig, cax, cmap, threshold, vmax, label):
 
 
 def acc_mask(atlas, reference):
+    """Resample the Harvard-Oxford ACC ROI onto the functional grid as a boolean mask."""
     resampled = image.resample_to_img(
         atlas.maps,
         reference,
@@ -88,6 +90,7 @@ def acc_peak(t_map, acc):
 
 
 def subject_peaks(df, acc, exemplars):
+    """Compute per-subject ACC peak t, MNI coordinates, % positive voxels, and |t| > 3 counts."""
     roles = {sub: role for role, sub in exemplars.items()}
     rows = []
 
@@ -117,6 +120,7 @@ def subject_peaks(df, acc, exemplars):
 
 
 def draw_subject(fig, glass_ax, slice_ax, t_map, acc_img, peak_t, peak, title, title_size, cmap, vmax):
+    """Plot a subject's glass brain above ortho slices centered on their ACC peak."""
     plotting.plot_glass_brain(
         t_map,
         threshold=SUBJECT_T,
@@ -249,6 +253,7 @@ def fit_group(subjects):
 
 
 def plot_group(thresholded, z_thr, acc, peak, n):
+    """Save the whole-brain FDR-thresholded group glass brain and ACC-centered slice plot."""
     acc_img = image.new_img_like(thresholded, acc.astype("uint8"))
     vmax = float(np.ceil(np.abs(thresholded.get_fdata()).max()))
     cmap = threshold_cmap(z_thr, vmax)
@@ -313,11 +318,13 @@ def n_for_power(d, power=0.80, alpha=0.05):
 
 
 def save_summary(df, group, atlas):
+    """Compute final group/individual metrics, save decision_summary.csv, and print key stats."""
     r = robustness(df["acc_t"])
     d = r["mean"] / r["sd"]
     ci = stats.t.interval(0.95, r["df"], r["mean"], stats.sem(df["acc_t"]))
     effect_test = stats.ttest_1samp(df["acc_effect_size"], 0)
 
+    # Check whether individual ACC t-values track contralateral left S1 reactivity
     s1_vals = []
     for sub in df["subject"]:
         s1_t, _ = roi_mean(load_maps(sub)["stat"], atlas, "Postcentral Gyrus", hemi="left")
@@ -325,6 +332,7 @@ def save_summary(df, group, atlas):
     s1 = np.array(s1_vals)
     s1_r = float(np.corrcoef(df["acc_t"], s1)[0, 1])
 
+    # Count subjects exceeding the descriptive |t| > 1.96 benchmark and estimate 80% power N
     n_above = int((df["acc_t"] > stats.norm.ppf(0.975)).sum())
     needed = n_for_power(d)
 

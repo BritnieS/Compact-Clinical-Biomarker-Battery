@@ -26,7 +26,7 @@ OUT_PNG = Path("acc_robustness_histogram.png")
 
 
 def robustness(values):
-    """Summary statistics and split-half means for subject-level ACC values."""
+    """Compute group mean, SD, % positive, split-half means, and one-sample t-test vs 0."""
     half = len(values) // 2
     test = stats.ttest_1samp(values, 0)
     return {
@@ -45,16 +45,19 @@ def robustness(values):
 
 
 def subject_maps(sub, shift):
+    # Use cached maps for the main -3.75 s shift; refit on the fly for sensitivity shifts
     if shift == ONSET_SHIFT:
         return load_or_fit_maps(sub)
     return fit_contrast(sub, shift=shift)
 
 
 def plot_histogram(df, shift, out_png):
+    """Plot the distribution of subject-level mean ACC t-values with 0 and group-mean lines."""
     t_vals = df["acc_t"]
     fig, ax = plt.subplots(figsize=(7, 4.2), facecolor="#fcfcfb")
     ax.set_facecolor("#fcfcfb")
 
+    # 0.5-wide bins spanning the min and max subject values
     low = np.floor(t_vals.min() * 2) / 2
     high = np.ceil(t_vals.max() * 2) / 2 + 0.5
     bins = np.arange(low, high, 0.5)
@@ -102,6 +105,7 @@ def main():
     )
     shift = parser.parse_args().shift
 
+    # Save sensitivity runs with a suffix (e.g. acc_tstats_shift-5.csv) so main outputs stay intact
     suffix = "" if shift == ONSET_SHIFT else f"_shift{shift:+g}"
     out_csv = OUT_CSV.with_stem(OUT_CSV.stem + suffix)
     out_png = OUT_PNG.with_stem(OUT_PNG.stem + suffix)
@@ -109,6 +113,7 @@ def main():
     atlas = datasets.fetch_atlas_harvard_oxford("cort-maxprob-thr25-2mm")
     subjects = sorted(p.name[4:] for p in ROOT.glob("sub-*") if p.is_dir())
 
+    # Extract mean ACC t-stat and raw effect size for each valid subject
     rows = []
     for sub in subjects:
         if sub in SKIP:
@@ -127,6 +132,7 @@ def main():
     df = pd.DataFrame(rows)
     df.to_csv(out_csv, index=False)
 
+    # Group robustness metrics on t-stats and sensitivity check on raw beta effect sizes
     r = robustness(df["acc_t"])
     effect = stats.ttest_1samp(df["acc_effect_size"], 0)
     first_ids = f"{df['subject'].iloc[0]}-{df['subject'].iloc[r['half'] - 1]}"

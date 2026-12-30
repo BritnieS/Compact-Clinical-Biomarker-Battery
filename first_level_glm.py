@@ -15,9 +15,9 @@ TASK = "empathy"
 ROOT = Path("Dataset")
 N_VOLS = 290
 T_R = 2.5
-SELF_RUN = "01"
-ONSET_SHIFT = -3.75
-REST = ("selfpainrest", "selfnopainrest")
+SELF_RUN = "01"       # verified via left S1 pain response (fix_first_level.py)
+ONSET_SHIFT = -3.75   # calibrated via Heschl's gyrus cue response (fix_first_level.py)
+REST = ("selfpainrest", "selfnopainrest")  # kept unmodelled as implicit baseline
 CONTRAST = "selfpain - selfnopain"
 ROI_NAME = "Cingulate Gyrus, anterior division"
 MAPS_DIR = ROOT / "GLM_Results" / "selfpain_vs_selfnopain"
@@ -25,6 +25,7 @@ OUT_PNG = Path(f"sub-{SUB}_pain_contrast.png")
 
 
 def load_events(sub=SUB):
+    """Load all Self-run timing files for one subject into a single events DataFrame."""
     regressors = ROOT / f"sub-{sub}" / "regressors"
     frames = []
     for path in sorted(regressors.glob(f"*task-{TASK}_timing-self*.txt")):
@@ -36,7 +37,7 @@ def load_events(sub=SUB):
 
 
 def model_events(sub, shift=ONSET_SHIFT):
-    # Leave rest periods unmodelled as implicit baseline, apply onset shift, drop negative onsets
+    # Leave rest periods unmodelled as implicit baseline, apply onset shift, and drop events < 0 s
     events = load_events(sub)
     events = events[~events["trial_type"].isin(REST)].copy()
     events["onset"] = events["onset"] + shift
@@ -45,6 +46,7 @@ def model_events(sub, shift=ONSET_SHIFT):
 
 
 def load_run_files(sub, run):
+    """Load trimmed BOLD image and confound regressors, verifying both have 290 timepoints."""
     sub_dir = ROOT / f"sub-{sub}"
     bold_name = f"sub-{sub}_task-{TASK}_acq-MNI152NLin2009cAsym_rec-preproc_run-{run}_bold_trimmed.nii.gz"
     bold = sub_dir / "func" / bold_name
@@ -72,6 +74,7 @@ def common_mask(reference_img):
 
 
 def fit_model(img, confounds, events):
+    # Fit first-level GLM with Glover HRF, 6 mm smoothing, AR(1) noise, and common MNI mask
     model = FirstLevelModel(
         t_r=T_R,
         hrf_model="glover",
@@ -84,6 +87,7 @@ def fit_model(img, confounds, events):
 
 
 def fit_contrast(sub, run=SELF_RUN, shift=ONSET_SHIFT):
+    """Fit one run and return t ('stat'), z, and raw effect-size maps for the pain contrast."""
     img, confounds = load_run_files(sub, run)
     events = model_events(sub, shift)
     model = fit_model(img, confounds, events)
@@ -99,6 +103,7 @@ def map_paths(label):
 
 
 def load_or_fit_maps(sub):
+    """Load cached contrast maps if present; otherwise fit the GLM and save them."""
     paths = map_paths(f"sub-{sub}")
     if not all(p.exists() for p in paths.values()):
         MAPS_DIR.mkdir(parents=True, exist_ok=True)
@@ -109,6 +114,7 @@ def load_or_fit_maps(sub):
 
 
 def roi_mean(stat_img, atlas, label, hemi=None):
+    """Compute mean voxel value inside a Harvard-Oxford atlas ROI (optionally one hemisphere)."""
     idx = list(atlas.labels).index(label)
     atlas_img = image.resample_to_img(
         atlas.maps,
@@ -120,7 +126,7 @@ def roi_mean(stat_img, atlas, label, hemi=None):
     mask = np.asarray(atlas_img.dataobj) == idx
 
     if hemi is not None:
-        # Split hemisphere using MNI x-coordinates
+        # Split hemisphere using MNI x-coordinates (x < 0 is left, x > 0 is right)
         i_coords = np.arange(mask.shape[0])
         ijk = np.column_stack([i_coords, np.zeros(len(i_coords)), np.zeros(len(i_coords))])
         x_mni = nib.affines.apply_affine(stat_img.affine, ijk)[:, 0]

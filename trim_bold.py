@@ -1,4 +1,8 @@
-"""Trim raw 296-volume BOLD runs to 290 volumes (drop 3 from start and 3 from end)."""
+"""Trim raw 296-volume BOLD runs to 290 volumes (drop 3 from start and 3 from end).
+
+The confound files in OpenNeuro ds006243 are already 290 rows long, while the
+distributed BOLD images still contain all 296 volumes.
+"""
 from pathlib import Path
 from nilearn import image
 
@@ -15,6 +19,7 @@ def main():
             continue
 
         for bold_path in sorted(func_dir.glob("*_bold.nii.gz")):
+            # Skip files that are already trimmed outputs
             if bold_path.name.endswith("_trimmed.nii.gz"):
                 continue
 
@@ -25,6 +30,7 @@ def main():
             img = image.load_img(str(bold_path))
             n_vols = img.shape[3]
             if n_vols == 296:
+                # Drop 3 volumes at the start and 3 at the end to match the 290-row confounds
                 trimmed = image.index_img(img, slice(3, -3))
                 trimmed.to_filename(str(out_path))
                 print(f"{sub_dir.name}: saved {out_path.name} ({trimmed.shape[3]} vols)")

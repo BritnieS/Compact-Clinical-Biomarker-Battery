@@ -31,11 +31,13 @@ def find_preproc_bold(layout, subject):
 
 
 def main():
+    # Disable strict BIDS validation because ds006243 is a derivatives-only dataset
     layout = BIDSLayout(str(ROOT), validate=False)
     subjects = layout.get_subjects()
     tasks = layout.get_tasks()
     bold_files = layout.get(suffix="bold", extension=".nii.gz")
 
+    # High-level dataset summary table
     summary = pd.DataFrame({
         "Metric": ["Subjects", "Tasks", "Total runs (BOLD files)"],
         "Value": [len(subjects), len(tasks), len(bold_files)],
@@ -45,6 +47,7 @@ def main():
     print(f"Tasks: {', '.join(tasks) if tasks else 'none'}\n")
     print(summary.to_string(index=False))
 
+    # Check derivatives/fmriprep if present, otherwise inspect the dataset root directly
     if FMRIPREP_DIR.is_dir():
         deriv_layout = BIDSLayout(str(FMRIPREP_DIR), validate=False)
         checked_in = FMRIPREP_DIR
@@ -53,6 +56,7 @@ def main():
         deriv_layout = layout
         checked_in = ROOT
 
+    # Verify preprocessed BOLD files for each subject
     rows = []
     for sub in subjects:
         raw_runs = layout.get(

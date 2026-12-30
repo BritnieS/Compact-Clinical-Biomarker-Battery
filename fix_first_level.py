@@ -28,6 +28,7 @@ OUT_RUN_CHECK = FIG_DIR / "self_run_check.csv"
 
 
 def check_participants():
+    """Check whether participants.tsv exists and has a run-order column."""
     if not PARTICIPANTS.exists():
         print(f"{PARTICIPANTS} not found (no run-order metadata in dataset).")
         return
@@ -38,13 +39,17 @@ def check_participants():
 
 
 def roi_t(model, contrast, atlas, label, hemi=None):
+    """Extract the mean t-statistic for a contrast within an atlas ROI."""
     stat_img = model.compute_contrast(contrast, output_type="stat")
     mean_t, _ = roi_mean(stat_img, atlas, label, hemi)
     return mean_t
 
 
 def all_subject_run_check(atlas, shift):
-    """Compare left S1 and ACC mean t between run-01 and run-02 for all subjects with both runs."""
+    """Compare left S1 and ACC mean t between run-01 and run-02 for all subjects with both runs.
+
+    sub-007 is missing its run-02 confound file and is skipped automatically.
+    """
     rows = []
     subjects = pd.read_csv(ACC_CSV)["subject"].tolist()
 
@@ -76,7 +81,8 @@ def main():
     check_participants()
     atlas = datasets.fetch_atlas_harvard_oxford("cort-maxprob-thr25-2mm")
 
-    # 1. Check auditory cue response in Heschl's gyrus across onset shifts (n = 5, run-01)
+    # 1. Calibrate timing: every trial starts with a 3 s auditory cue, so cues vs baseline
+    # should peak in primary auditory cortex (Heschl's gyrus) at the right onset shift
     cue = pd.DataFrame(index=[f"sub-{s}" for s in CHECK_SUBS], columns=TIMING_SHIFTS, dtype=float)
     for sub in CHECK_SUBS:
         img, confounds = load_run_files(sub, "01")
@@ -91,7 +97,7 @@ def main():
     print(f"Cohort mean by shift: {cue.mean().round(2).to_dict()}")
     print(f"Best onset shift: {best_shift:+.2f} s")
 
-    # 2. Check sub-001 left S1 pain response across runs and shifts
+    # 2. Compare run-01 vs run-02 in sub-001 left S1 (contralateral to right-thumb pain)
     shifts = list(SHIFTS)
     if best_shift not in shifts:
         shifts.append(best_shift)
@@ -131,7 +137,7 @@ def main():
     print(f"Mean: {s1.mean().round(2).to_dict()}, positive: {(s1 > 0).sum().to_dict()} / {len(s1)}")
     print(f"Selected: Self = {s1.mean().idxmax()}, onset shift = {best_shift:+.2f} s")
 
-    # 4. Run check across all subjects that have both runs
+    # 4. Run paired left-S1 and ACC checks across all 18 subjects that have both runs
     runs = all_subject_run_check(atlas, best_shift)
     runs.to_csv(OUT_RUN_CHECK, index=False)
 
